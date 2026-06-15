@@ -17,6 +17,18 @@ MODEL_ID = "Qwen/Qwen3-4B-Base"                 # Apache-2.0, base (we teach the
 FALLBACK_MODEL_ID = "HuggingFaceTB/SmolLM3-3B"  # Apache-2.0 alternative
 
 
+def _precision_kwargs() -> dict:
+    """Pick the precision the hardware actually supports: bf16 on Ampere+ (A100/L4), fp16 on older
+    CUDA (the free T4 has no bf16 tensor cores — the classic dtype trap), and neither on CPU (so the
+    config builds and the offline smoke tests run anywhere). Handled in one place so no script hard-
+    codes bf16 and crashes on a T4 or a CPU runner."""
+    import torch
+
+    if torch.cuda.is_available():
+        return {"bf16": True} if torch.cuda.is_bf16_supported() else {"fp16": True}
+    return {}
+
+
 def _tiny_dir() -> str:
     here = pathlib.Path(__file__).resolve()
     for parent in here.parents:
@@ -106,10 +118,10 @@ def sft_args(output_dir: str = "outputs/anvil-sft", **overrides):
         lr_scheduler_type="cosine",
         logging_steps=10,
         save_strategy="epoch",
-        bf16=True,
         seed=0,
         report_to=[],
     )
+    defaults.update(_precision_kwargs())
     defaults.update(overrides)
     return SFTConfig(**defaults)
 
