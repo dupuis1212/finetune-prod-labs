@@ -1,0 +1,17 @@
+name: smoke
+
+# Offline smoke suite: install the locked stack with uv and run the offline pytest
+# tests (the real trainers + card/manifest plumbing on the tiny fixture). No GPU,
+# no network, no HF_TOKEN. Catches stack churn before a reader hits a broken lab.
+on:
+  push:
+  schedule:
+    - cron: "0 6 1 * *"      # monthly: catch stack churn before a reader does
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run pytest $(for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15; do echo module-$n/tests; done) -q
