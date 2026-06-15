@@ -26,7 +26,7 @@ def _precision_kwargs() -> dict:
 
     if torch.cuda.is_available():
         return {"bf16": True} if torch.cuda.is_bf16_supported() else {"fp16": True}
-    return {}
+    return {"bf16": False, "fp16": False}  # CPU: precision OFF (bf16 default None auto-detects -> crashes on a CPU box)
 
 
 def _tiny_dir() -> str:
