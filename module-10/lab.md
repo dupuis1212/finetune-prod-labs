@@ -102,8 +102,9 @@ June 2026*, re-check each provider). The rule (decision F5): **smoke-test the co
 
 ## Step 7 — Re-evaluate (Module 7) and log the delta
 
-Run the frozen `eval.compare_base_vs_finetuned(base, tuned, tokenizer, rows)` on the GRPO variant and
-record the delta versus the DPO variant on `valid_json` / `fn_acc` / `arg_match`. This is the number
+Run the frozen `eval.compare_base_vs_finetuned(base, tuned, tokenizer, rows)` with the **DPO variant as
+`base`** (the baseline) and the **GRPO variant as `tuned`** — the `{"base": ..., "finetuned": ...}` table
+it returns *is* the GRPO-vs-DPO delta on `valid_json` / `fn_acc` / `arg_match`. This is the number
 that ships in Anvil's model card (M14).
 
 ## Step 8 — Test it (offline, no GPU, no network)

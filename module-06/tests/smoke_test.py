@@ -42,6 +42,14 @@ def test_axolotl_recipe_matches_the_trl_run():
     assert recipe["lora_r"] == config.lora_config().r       # same LoRA rank
     assert recipe["train_on_inputs"] is False               # completion-only loss
     assert "tools" in recipe["datasets"][0]["field_tools"]  # tools are formatted in
+    # the recipe must point at a data file that actually exists and carries the column it declares,
+    # so `axolotl train configs/anvil-qlora.yml` would really load (this caught a messages/path bug).
+    import json
+    ds = recipe["datasets"][0]
+    data_path = (MODULE_DIR / "configs" / ds["path"]).resolve()
+    assert data_path.exists(), f"recipe points at a missing data file: {data_path}"
+    first = json.loads(data_path.read_text().splitlines()[0])
+    assert ds["field_messages"] in first and ds["field_tools"] in first
 
 
 def test_unsloth_tier_routes_separately():

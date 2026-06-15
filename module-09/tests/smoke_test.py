@@ -1,8 +1,8 @@
 """Module 9 smoke tests — the DPO family (ORPO, KTO, SimPO).
 
 Offline (no GPU, no network): we run a real 2-step run of each method on the tiny model, plus check
-KTO's binary dataset shape. Confirms the experimental imports resolve (ORPO/CPO in trl.experimental,
-KTO stable) and each trainer's plumbing works.
+KTO's binary dataset shape. Confirms the experimental imports resolve (ORPO/CPO in trl.experimental;
+KTO is top-level but emits a migration FutureWarning — not bedrock-stable) and each trainer works.
 
 Run from the repo root: ``uv run pytest module-09/tests/``
 """

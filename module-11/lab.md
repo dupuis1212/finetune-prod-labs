@@ -92,15 +92,14 @@ field on a Hub model card (Module 14). Same word, two jobs. For three or more mo
 arithmetic:
 
 ```python
-merge.run_mergekit("merge_config.yaml", "outputs/anvil-merged")
-# under the hood: subprocess.run(["mergekit-yaml", "merge_config.yaml",
-#                                 "outputs/anvil-merged", "--cuda"], check=True)
+merge.run_mergekit("merge_config.yaml", "outputs/anvil-merged")            # defaults to --cuda
+# CPU-only box? No source edit — just flip the flag:
+merge.run_mergekit("merge_config.yaml", "outputs/anvil-merged", cuda=False)
 ```
 
 This writes a **complete merged model directory** to `outputs/anvil-merged/` — full weights, not an
-adapter and not a quantized format. The helper passes `--cuda`; for a CPU-only box, edit the shown
-`subprocess.run([...])` line in `run_mergekit` to drop the `--cuda` flag (slower, but needs no GPU at
-all — that's the point of this module).
+adapter and not a quantized format. The helper defaults to `--cuda`; pass `cuda=False` on a CPU-only
+box (slower, but needs no GPU at all — that's the point of this module).
 
 ## Step 4 — Load the merged model
 

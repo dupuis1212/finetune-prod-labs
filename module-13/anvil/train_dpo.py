@@ -66,7 +66,8 @@ def train_preference(method: str = "dpo", *, tier: str = "full", use_lora: bool 
     out = output_dir or f"outputs/anvil-{method}"
     common = dict(output_dir=out, max_length=1024, per_device_train_batch_size=4,
                   gradient_accumulation_steps=2, num_train_epochs=1, learning_rate=5e-6,
-                  logging_steps=10, save_strategy="epoch", bf16=True, seed=0, report_to=[])
+                  logging_steps=10, save_strategy="epoch", seed=0, report_to=[])
+    common.update(config._precision_kwargs())  # bf16 on Ampere+, fp16 on T4, neither on CPU
     common.update(arg_overrides)
 
     if method == "orpo":

@@ -66,9 +66,13 @@ def write_mergekit_config(model_paths: list[str], output_path: str, *, method: s
     return cfg
 
 
-def run_mergekit(config_path: str, output_dir: str) -> str:
-    """Run mergekit on a config (needs ``pip install 'mergekit==0.1.4'``). Returns out dir."""
+def run_mergekit(config_path: str, output_dir: str, *, cuda: bool = True) -> str:
+    """Run mergekit on a config (needs ``pip install 'mergekit==0.1.4'``). Returns out dir.
+
+    Set ``cuda=False`` on a CPU-only box (slower, but mergekit needs no GPU — that is the whole point
+    of merging). No source edit required."""
     import subprocess
 
-    subprocess.run(["mergekit-yaml", config_path, output_dir, "--cuda"], check=True)
+    cmd = ["mergekit-yaml", config_path, output_dir] + (["--cuda"] if cuda else [])
+    subprocess.run(cmd, check=True)
     return output_dir

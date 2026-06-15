@@ -21,9 +21,12 @@ lora_target_modules:                    # "all-linear" equivalent for Qwen3
   - down_proj
 
 # --- data: Anvil's tool-calling set, formatted with the chat template (incl. tools) ---
+# Axolotl reads the conversation straight from disk, so it needs the `messages`-shaped export
+# (the bare TRL path builds `messages` in memory via anvil.data.row_to_messages). Regenerate with:
+#   PYTHONPATH=module-06 python data/build_axolotl_messages.py   # -> data/anvil_messages_train.jsonl
 chat_template: qwen3
 datasets:
-  - path: ../data/anvil_train.jsonl
+  - path: ../../data/anvil_messages_train.jsonl
     type: chat_template
     field_messages: messages
     field_tools: tools
@@ -40,7 +43,7 @@ learning_rate: 0.0002
 lr_scheduler: cosine
 warmup_ratio: 0.03
 optimizer: adamw_torch
-bf16: true
+bf16: auto                               # bf16 on Ampere+; on a free T4 (no bf16 cores) use `fp16: true` instead
 gradient_checkpointing: true
 
 output_dir: ./outputs/anvil-axolotl-qlora

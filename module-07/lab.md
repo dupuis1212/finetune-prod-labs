@@ -55,10 +55,13 @@ uv run pytest module-07/tests/
 
    ```python
    from anvil import config, data, eval as ev
+   from transformers import AutoModelForCausalLM
 
-   base_model, tok = config.get_model_and_tokenizer("full")    # Qwen/Qwen3-4B-Base
-   tuned_model, _  = config.get_model_and_tokenizer("full")    # then load your M5/M6 adapter on top
-   rows = data.load_rows("eval")                                # held-out: data/anvil_eval.jsonl (n=200)
+   base_model, tok = config.get_model_and_tokenizer("full")          # Qwen/Qwen3-4B-Base
+   tuned_model = AutoModelForCausalLM.from_pretrained("outputs/anvil-sft/merged")  # your merged M5/M6 weights
+   # (or, to keep the adapter separate: from peft import PeftModel;
+   #  tuned_model = PeftModel.from_pretrained(base_model, "outputs/anvil-sft"))
+   rows = data.load_rows("eval")                                      # held-out: data/anvil_eval.jsonl (n=200)
 
    table = ev.compare_base_vs_finetuned(base_model, tuned_model, tok, rows)
    print("base     ", table["base"])

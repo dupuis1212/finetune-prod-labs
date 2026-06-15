@@ -54,9 +54,10 @@ Do **not** regress to `tokenizer=` or `max_seq_length` on the `SFTConfig`, even 
 
 **4 — Measure the speedup.** Wrap each run in `torch.cuda.reset_peak_memory_stats()` and a wall-clock timer, for `tier="qlora"` (the Module-5 replay) and `tier="unsloth"`, then read `torch.cuda.max_memory_allocated()` and print the comparison table above. Comment honestly: "on my T4, ~X.X× faster, ~NN% less peak VRAM — your mileage varies."
 
-**5 — Run the equivalent Axolotl recipe (optional side road).** The repo ships `configs/anvil-qlora.yml`: the same base, QLoRA, LoRA rank, completion-only loss, and hyperparameters as the TRL path, expressed declaratively. Launch it:
+**5 — Run the equivalent Axolotl recipe (optional side road).** The repo ships `configs/anvil-qlora.yml`: the same base, QLoRA, LoRA rank, completion-only loss, and hyperparameters as the TRL path, expressed declaratively. Axolotl reads the conversation from disk, so first emit the `messages`-shaped export (same `row_to_messages` transform as the Python path), then launch:
 
 ```bash
+PYTHONPATH=module-06 python data/build_axolotl_messages.py   # -> data/anvil_messages_train.jsonl
 axolotl train configs/anvil-qlora.yml   # CUDA GPU + `pip install axolotl==0.17.0`
 ```
 
