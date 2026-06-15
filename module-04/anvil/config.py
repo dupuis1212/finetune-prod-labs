@@ -1,0 +1,104 @@
+"""Anvil's model/tokenizer factory and training config — the ONE place model choices live (M3).
+
+Every script gets its model through ``get_model_and_tokenizer(tier)`` so that quantization and
+precision decisions live in exactly one spot. Tiers grow as the course does:
+  * ``"full"``  — full-precision base (Module 3: full SFT, or a LoRA base in Module 4)
+  * ``"tiny"``  — the offline test fixture (CPU, no network)
+  * ``"qlora"`` — 4-bit NF4 base for QLoRA (added in Module 5)
+  * ``"unsloth"`` — Unsloth's FastLanguageModel (added in Module 6)
+
+``MODEL_ID`` is the single source of truth for the base model; never hard-code it elsewhere.
+"""
+from __future__ import annotations
+
+import pathlib
+
+MODEL_ID = "Qwen/Qwen3-4B-Base"                 # Apache-2.0, base (we teach the behavior ourselves)
+FALLBACK_MODEL_ID = "HuggingFaceTB/SmolLM3-3B"  # Apache-2.0 alternative
+
+
+def _tiny_dir() -> str:
+    here = pathlib.Path(__file__).resolve()
+    for parent in here.parents:
+        cand = parent / "tests" / "fixtures" / "tiny-qwen3"
+        if (cand / "config.json").exists():
+            return str(cand)
+    raise FileNotFoundError("tiny fixture not found (run tests/fixtures/build_tiny.py)")
+
+
+def get_model_and_tokenizer(tier: str = "full"):
+    """Return ``(model, tokenizer)`` for a tier. The default becomes ``"qlora"`` once Module 5 lands
+    (it's the free-GPU happy path); Module 3 uses ``"full"``.
+
+    The tokenizer always gets a pad token (base models often ship none) so batching/collation work.
+    """
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    if tier == "tiny":
+        model_id, kwargs, local = _tiny_dir(), {"dtype": torch.float32}, True
+    elif tier == "full":
+        model_id, kwargs, local = MODEL_ID, {"dtype": torch.bfloat16}, False
+    else:
+        raise ValueError(f"Unknown tier {tier!r} (module 3 supports 'full'/'tiny'; "
+                         "'qlora' arrives in module 5, 'unsloth' in module 6)")
+
+    tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=local)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    model = AutoModelForCausalLM.from_pretrained(model_id, local_files_only=local, **kwargs)
+    return model, tokenizer
+
+
+def sft_args(output_dir: str = "outputs/anvil-sft", **overrides):
+    """Build the SFTConfig for Anvil's SFT. TRL v1 idioms only: ``max_length`` (never
+    ``max_seq_length``); dataset/length/packing fields live on the *config*, not the Trainer.
+
+    Sensible Anvil defaults (override any of them via ``**overrides``):
+      * ``max_length=1024`` — tool schemas + a call fit comfortably
+      * ``completion_only_loss=True`` — learn the assistant turn, not the prompt
+      * ``learning_rate=2e-4`` — typical for adapter training; lower (~2e-5) for full FT
+    """
+    from trl import SFTConfig
+
+    defaults = dict(
+        output_dir=output_dir,
+        max_length=1024,
+        completion_only_loss=True,
+        num_train_epochs=1,
+        per_device_train_batch_size=8,
+        gradient_accumulation_steps=2,
+        learning_rate=2e-4,
+        warmup_ratio=0.03,
+        lr_scheduler_type="cosine",
+        logging_steps=10,
+        save_strategy="epoch",
+        bf16=True,
+        seed=0,
+        report_to=[],
+    )
+    defaults.update(overrides)
+    return SFTConfig(**defaults)
+
+
+def lora_config(r: int = 16, lora_alpha: int = 32, lora_dropout: float = 0.05):
+    """LoRA hyperparameters for Anvil (Module 4). Paper: arXiv 2106.09685.
+
+    We freeze the base weights and train two small matrices B·A per adapted layer, so only ~1% of
+    the parameters update. Knobs:
+      * ``r`` — the rank (capacity of the update). 8-32 is the usual range; 16 is a safe default.
+      * ``lora_alpha`` — scaling; the update is multiplied by ``alpha / r`` (=2 here). Bump alpha to
+        push the adapter harder, lower it to stay gentle.
+      * ``target_modules="all-linear"`` — adapt every linear layer (attention + MLP), the modern
+        default that beats hand-picking ``q_proj``/``v_proj``.
+    """
+    from peft import LoraConfig
+
+    return LoraConfig(
+        r=r,
+        lora_alpha=lora_alpha,
+        lora_dropout=lora_dropout,
+        target_modules="all-linear",
+        bias="none",
+        task_type="CAUSAL_LM",
+    )

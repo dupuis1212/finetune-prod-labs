@@ -1,0 +1,49 @@
+# Axolotl recipe — Anvil's QLoRA SFT as config-as-code (Module 6).
+# The same run as `anvil.train_sft(tier="qlora", use_lora=True)`, but every choice is declarative.
+# Run with: `axolotl train configs/anvil-qlora.yml` (needs a CUDA GPU + `pip install axolotl==0.17.0`).
+# This is the config-as-code counterpart to the bare TRL/PEFT code — one YAML for the whole pipeline.
+
+base_model: Qwen/Qwen3-4B-Base          # Apache-2.0 base; we teach the tool-calling behavior
+
+# --- QLoRA: 4-bit NF4 base + a LoRA adapter (the Module 5 setup, declared) ---
+load_in_4bit: true
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules:                    # "all-linear" equivalent for Qwen3
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# --- data: Anvil's tool-calling set, formatted with the chat template (incl. tools) ---
+chat_template: qwen3
+datasets:
+  - path: ../data/anvil_train.jsonl
+    type: chat_template
+    field_messages: messages
+    field_tools: tools
+train_on_inputs: false                  # completion-only loss: learn the assistant turn
+
+sequence_len: 1024
+sample_packing: false
+
+# --- optimization (mirrors anvil.config.sft_args) ---
+micro_batch_size: 8
+gradient_accumulation_steps: 2
+num_epochs: 1
+learning_rate: 0.0002
+lr_scheduler: cosine
+warmup_ratio: 0.03
+optimizer: adamw_torch
+bf16: true
+gradient_checkpointing: true
+
+output_dir: ./outputs/anvil-axolotl-qlora
+seed: 0
+special_tokens:
+  pad_token: "<|endoftext|>"

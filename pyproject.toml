@@ -1,0 +1,41 @@
+[project]
+name = "finetune-prod-labs"
+version = "0.1.0"
+description = "Labs for the Fine-Tuning in Production course — forging Anvil, a Qwen3-4B tool-calling specialist, from raw data to the Hugging Face Hub."
+requires-python = ">=3.12"
+
+# Core post-training stack (verified against PyPI by installation, June 2026 — see
+# finetune-prod/references/STACK-GROUNDTRUTH.md). These pins drive every offline smoke test;
+# they run on CPU with the tiny fixture in tests/fixtures/. GPU-only extras are layered below.
+dependencies = [
+  "torch==2.12.0",
+  "transformers==5.12.0",
+  "trl==1.6.0",            # TRL 1.x: processing_class, max_length, SFTConfig; stable SFT/DPO/GRPO/KTO
+  "peft==0.19.1",          # LoRA/QLoRA adapters
+  "datasets==5.0.0",
+  "accelerate==1.14.0",
+  "huggingface_hub>=1.0,<2",
+  "pytest>=8.1",
+]
+
+# GPU / serving / eval tooling is installed PER RUNTIME, not locked here — each of these manages
+# its own (often conflicting) torch/trl/accelerate pins, so co-locking them with the core training
+# stack is impossible by design. Install the one you need on your GPU box / Colab (pins verified
+# June 2026; the stack churns weekly, so re-check before a run):
+#   Module 5  QLoRA      : pip install bitsandbytes==0.49.2          # CUDA only
+#   Module 6  Unsloth    : pip install unsloth==2026.6.7             # CUDA only; brings its own trl
+#   Module 7  eval       : pip install lighteval==0.13.0 lm-eval==0.4.12
+#   Module 11 merging    : pip install mergekit==0.1.4
+#   Module 12 GPTQ       : pip install gptqmodel==7.1.0              # plus llama.cpp for GGUF
+#   Module 13 serving    : pip install vllm==0.23.0                  # CUDA only
+# The offline smoke-test suite needs NONE of these — it runs on the locked core alone.
+
+[tool.pytest.ini_options]
+# importlib mode lets the cumulative suite collect every module-NN/tests/smoke_test.py at once,
+# despite the shared basename and each module shipping its own top-level `anvil` package.
+addopts = "--import-mode=importlib"
+markers = [
+  "live: hits the real Hub / a real model download (needs HF_TOKEN; skipped unless ANVIL_LIVE_TESTS=1)",
+  "gpu: needs a CUDA GPU (QLoRA 4-bit, vLLM, GGUF); skipped unless a GPU is present or ANVIL_GPU_TESTS=1",
+  "serve: needs a running server (vLLM/Ollama/TGI); skipped unless ANVIL_SERVE_TESTS=1",
+]

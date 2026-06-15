@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Environments & secrets
+.venv/
+.env
+!.env.example
+
+# Training / model outputs (never commit big artifacts; push them to the Hub instead)
+outputs/
+**/outputs/
+*.gguf
+*.bin
+checkpoints/
+**/anvil-*-local/
+wandb/
+runs/
+
+# OS
+.DS_Store
